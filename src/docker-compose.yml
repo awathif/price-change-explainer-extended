@@ -1,0 +1,35 @@
+services:
+  portal:
+    build: .
+    init: true
+    ports:
+      - "${BIND_ADDRESS:-127.0.0.1}:${PORT:-3000}:3000"
+    environment:
+      PORT: "3000"
+      DB_PATH: /app/data/procurement.sqlite
+      LEGACY_EXPORTS: /legacy/exports
+      LEGACY_COMPANY: /legacy/company
+      AI_PROMPT_PATH: /app/prompts/reason-themes-v1.txt
+      ADMIN_NAME: "${ADMIN_NAME:-}"
+      ADMIN_EMAIL: "${ADMIN_EMAIL:-}"
+      ADMIN_PASSWORD: "${ADMIN_PASSWORD:-}"
+      COOKIE_SECURE: "${COOKIE_SECURE:-false}"
+      PUBLIC_ORIGIN: "${PUBLIC_ORIGIN:-}"
+      LLM_API_KEY: "${LLM_API_KEY:-}"
+      LLM_MODEL: "${LLM_MODEL:-gpt-4o-mini}"
+      AI_DAILY_MICRO_USD: "${AI_DAILY_MICRO_USD:-50000}"
+      AI_INPUT_MICRO_USD_PER_1K: "${AI_INPUT_MICRO_USD_PER_1K:-150}"
+      AI_OUTPUT_MICRO_USD_PER_1K: "${AI_OUTPUT_MICRO_USD_PER_1K:-600}"
+    volumes:
+      - portal-data:/app/data
+      - "${EXPORTS_MOUNT:-../sample_data/exports}:/legacy/exports:ro"
+      - "${COMPANY_MOUNT:-../sample_data/company_files}:/legacy/company:ro"
+      - ../prompts:/app/prompts:ro
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/api/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 30s
+      timeout: 5s
+      start_period: 45s
+    restart: unless-stopped
+volumes:
+  portal-data:

@@ -1,0 +1,23 @@
+.env
+*.key
+__pycache__/
+.pytest_cache/
+.venv/
+node_modules/
+.nuxt/
+.output/
+.data/
+build/
+dist/
+*.exe
+*.sqlite
+*.db
+backups/
+exports/
+company_files/
+legacy-sap-image.tar
+# The one-product fictional fixtures are versioned.
+!/sample_data/exports/
+!/sample_data/exports/**
+!/sample_data/company_files/
+!/sample_data/company_files/**

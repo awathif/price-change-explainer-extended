@@ -1,0 +1,11 @@
+{
+  "Materials and components": "\\b(resin|plastic|raw material|material cost|petrochemical|copper|aluminium|aluminum|steel|silicon|paper|rubber|glass|component cost|packaging cost|metal|pulp|commodity|chip)\\b",
+  "Labour and wages": "\\b(wage|wages|labou?r|gaji|worker|manpower)\\b",
+  "Freight and logistics": "\\b(freight|shipping|container|logistics|ocean|transport|fuel surcharge)\\b",
+  "Currency and exchange rates": "\\b(currency|exchange|fx|f\\s+x|usd stronger|usd weaker|forex|ringgit)\\b",
+  "Energy and utilities": "\\b(energy|electricity|utilities|gas tariff)\\b",
+  "Commercial terms and discounts": "\\b(discount|promo|promop|moq|volume|competitive|commitment|contract|order quantity|competition|bulk)\\b",
+  "Inflation": "\\b(inflation|cpi)\\b",
+  "Duties and tariffs": "\\b(tariff|duty|duties|tax)\\b",
+  "Production and operations": "\\b(tooling|maintenance|automation|production efficiency|yield|scrap|factory relocation|capacity|overhead|process improvement)\\b"
+}
