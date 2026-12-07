@@ -38,7 +38,7 @@ The installer is built on Windows. The build needs Node.js 24, Python 3.12, PyIn
 ```powershell
 python -m pip install pyinstaller -r src\importer\requirements.txt
 choco install innosetup --yes --no-progress
-.\installer\build.ps1 -Version 0.1.0
+.\installer\build.ps1 -Version 0.1.1
 ```
 
 The installer includes the small, fictional `sample_data` fixture, not the legacy system image or a user's configured folders. Installing an update keeps `%APPDATA%` settings and data. Uninstalling asks whether to remove that data, defaulting to **No**. Test the installer on a clean Windows machine before using it with real data.
@@ -48,9 +48,9 @@ The local build stops if `sample_data/` contains any uncommitted changes or untr
 Push a version tag to start the automated release:
 
 ```powershell
-git tag v0.1.0
+git tag v0.1.1
 git push origin main
-git push origin v0.1.0
+git push origin v0.1.1
 ```
 
 The workflow in `.github/workflows/release.yml` creates the release and uploads the installer. No API key or password is required by the build.

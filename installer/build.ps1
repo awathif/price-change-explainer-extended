@@ -16,7 +16,7 @@ try {
 } finally {
   Pop-Location
 }
-$options = @('--noconfirm','--windowed','--onedir','--name','Launcher','--workpath','build/pyinstaller','--distpath','dist','--specpath','build','--paths','src/importer','--add-data','installer/edition.txt:installer','--hidden-import','defusedxml.ElementTree')
+$options = @('--noconfirm','--windowed','--onedir','--name','Launcher','--workpath','build/pyinstaller','--distpath','dist','--specpath','build','--paths','src/importer','--add-data',"$PSScriptRoot\edition.txt;installer",'--hidden-import','defusedxml.ElementTree')
 python -m PyInstaller @options installer/launcher.py
 if ($LASTEXITCODE -ne 0) { throw "Launcher packaging failed." }
 Copy-Item -Recurse sample_data dist/Launcher/sample_data -Force
