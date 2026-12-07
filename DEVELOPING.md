@@ -1,60 +1,61 @@
-## Run from source
+# Development guide
 
-Use Windows 10/11 with Node.js 24.15 or newer in the 24.x line, Python 3.12, and Docker Desktop for the production deployment.
+## Clone, build and test
 
-From the repository root in PowerShell:
+Use Windows PowerShell with Git, Node.js 24.15+ on the Node 24 release line, and Python 3.12. Docker Desktop is needed for the container deployment. Check `node --version` and `python --version` before proceeding.
 
 ```powershell
+git clone https://github.com/awathif/price-change-explainer-extended.git
+Set-Location price-change-explainer-extended
 Copy-Item .env.example .env
 Set-Location src
+python -m pip install -r importer/requirements.txt
 npm.cmd ci
-npm.cmd run start
-```
-
-The app opens on a loopback address. For the Docker production deployment, configure `.env` and run:
-
-```powershell
-docker compose --env-file ..\.env up -d --build
-curl.exe http://127.0.0.1:3000/api/health
-```
-
-The tests use a stand-in AI endpoint and do not call the paid provider:
-
-```powershell
 npm.cmd run lint
 npm.cmd run typecheck
 npm.cmd test
 npm.cmd audit --omit=dev --audit-level=high
 ```
 
-Never commit `.env`, keys, passwords, production databases, or company files. The Windows launcher stores user settings and its local SQLite database under `%APPDATA%\Price Change Explainer Extended\`. It only reads the selected SAP exports and company workbooks.
+`npm test` builds Nuxt and runs the sample against the production server, a temporary SQLite database and a stand-in provider. It prints the 20-concurrent-comparison p95. GitHub Actions runs the checks on pushes and pull requests. [CI workflow](.github/workflows/ci.yml)
 
-Work on a feature branch and merge through a pull request. Run lint, typecheck, tests, and the production dependency audit before pushing.
+## Start the native production server
 
-## Build and release the Windows installer
-
-The installer is built on Windows. The build needs Node.js 24, Python 3.12, PyInstaller, the Python importer requirements, and Inno Setup 6. The release workflow installs these on a Windows runner, builds the self-contained launcher and Nuxt app, and attaches `PriceChangeExplainerExtended-Setup-<version>.exe` to a GitHub Release when a `v*` tag is pushed:
+In the repository-root `.env`, set a first administrator using `ADMIN_NAME`, `ADMIN_EMAIL` and a distinct `ADMIN_PASSWORD` of at least 12 characters. Use a fictional address for a demo, such as `admin@example.test`. The default paths use sample data.
 
 ```powershell
-python -m pip install pyinstaller -r src\importer\requirements.txt
-choco install innosetup --yes --no-progress
-.\installer\build.ps1 -Version 0.1.1
+# From src, after the build or npm test
+npm.cmd start
 ```
 
-The installer includes the small, fictional `sample_data` fixture, not the legacy system image or a user's configured folders. Installing an update keeps `%APPDATA%` settings and data. Uninstalling asks whether to remove that data, defaulting to **No**. Test the installer on a clean Windows machine before using it with real data.
+Open `http://127.0.0.1:3000`. Create the other role accounts in **Administration**. The portal initializes `src/.data/procurement.sqlite` on first boot. Keep the imported data and SQLite file from a real installation private. Remove bootstrap variables after the first successful sign-in.
 
-The local build stops if `sample_data/` contains any uncommitted changes or untracked files. This is a safeguard against accidentally bundling local company data; use the clean, committed sample fixture for a release build.
+To switch to the course data, set `LEGACY_EXPORTS` and `LEGACY_COMPANY` to the actual folders in `.env`. Restart after changing configuration and use **Import configured folders**. The initial import runs on an empty database. The [runbook](docs/runbook.md) covers the equivalent Docker settings and lifecycle.
 
-Push a version tag to start the automated release:
+For a live AI test, set `LLM_API_KEY`, `LLM_MODEL` and its two billing rates. The settings are read on the server. Restart and start a new comparison before clicking **Classify with AI**. Local AI metadata is written to `src/logs/ai-runs.jsonl` by default, and Docker uses the bind-mounted version of the same directory. Keep raw logs local.
+
+## Build the Windows installer
+
+On a Windows build machine with Inno Setup 6, run from the repository root:
 
 ```powershell
-git tag v0.1.1
-git push origin main
-git push origin v0.1.1
+python -m pip install pyinstaller -r src/importer/requirements.txt
+powershell -ExecutionPolicy Bypass -File installer/build.ps1 -Version 0.1.0
 ```
 
-The workflow in `.github/workflows/release.yml` creates the release and uploads the installer. No API key or password is required by the build.
+The build bundles the exact Node runtime used during packaging, the Nuxt production build, a Python-based launcher and importer, prompts and sample data. The setup file is written to `dist/`. The [release workflow](.github/workflows/release.yml) builds it from a version tag. Verify the released installer and first-run administrator setup on a clean Windows 10 or 11 machine.
 
-Working rules: work on a branch and merge through a pull request, commit small, never commit .env, installer files, a key or the company's files, and run the two checks in section 2 before you push. A pull request says what changed and how you checked it.
+| To change | Files |
+| --- | --- |
+| Import and snapshot storage | `src/importer/legacy.py`, `src/server/lib/snapshot.mjs` |
+| Costing and FX | `src/server/lib/costing.mjs` |
+| Roles, validation and workflow | `src/server/lib/accounts.mjs`, `http.mjs`, `validation.mjs`, `workflow.mjs` |
+| Migrations and audit | `src/server/lib/store.mjs` |
+| Pages and AI | `src/app/components/`, `src/server/lib/ai.mjs`, `prompts/reason-themes-v1.txt` |
+| Deployment and packaging | `src/Dockerfile`, `src/docker-compose.yml`, `installer/` |
 
-Where things live: a table of the main changes a developer may want to make, and the file to edit for each (for example the prompts, the cleaning code, the costing rule, the page, the permissions, the installer scripts).
+## Change and publish
+
+Work on a branch and review changes in a pull request. Before pushing, run `git ls-files | Select-String '(^|/)\.env$'` and `git grep -nI -E 'sk-[A-Za-z0-9_-]{20,}'`. Both should return no matches. Review screenshots and logs, and keep credentials, the full course exports, SQLite files and build artefacts outside Git.
+
+Run `python submission/evidence.py init .data/evidence` from the repository root to create local cost and evaluation worksheets. [Cost workflow](submission/cost_estimate.md) · [Evaluation workflow](submission/evaluation.md)

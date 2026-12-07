@@ -1,86 +1,113 @@
-# <Project name>
+# Price Change Explainer Extended
 
-<One sentence: what it does and for whom.>
+Suppliers submit prices and reasons to Randicor Epic Sdn Bhd. Item managers review quotes, and procurement can see how effective approved prices change product costs.
 
-- Author: <your name>
+**Author** awathif
 
 ## Which scenario fits you?
+
 This is Scenario 2: a new supplier price submission system that the company has to roll out and adopt. If your company is not ready to roll out and adopt a new system and needs a workaround on its existing files, go to [Price change explainer](https://github.com/awathif/price-change-explainer) (Scenario 1).
 
 ## Problem
-Who is affected, how a "why did the price go up?" question is answered today, and what is slow.
+
+Randicor Epic Sdn Bhd builds finished products from 15 to 20 purchased items each. A few items come from one fixed supplier. Most come from several suppliers, both local (quoting in MYR) and overseas (quoting in different currencies).
+
+Suppliers email their new price lists near the end of the year for the next year, and sometimes mid-year when something big happens. The item manager keeps one master price list in Excel for each item, with every supplier's price history, and jots down the reason each supplier gives for a price going up or down.
+
+When a product's price increases, distributors and customers ask why. Whenever a supplier updates a price, the item manager has to update the item's latest price in the master price list, with the reason the supplier gave. Last year's BOM cost survives only in the Old Product Bom sheets. Today, to answer the question, procurement has to:
+
+    1. download a copy of the new BOM from SAP
+    2. compare it with last year's BOM in the Old Product Bom folder
+    3. find which items changed price, up or down
+    4. open the price list of each of those items and read this year's (2026) supplier remarks to justify the new price
+It is slow.
 
 ## What it does
-- Built and working: <list>
-- Designed only: <list>
 
-## Install and use (Windows 10/11, 64-bit)
+- Gives suppliers access to their assigned items and submission history. Requires a reason, flags large movements and retains approval or rejection history.
+- Gives item managers an approval queue and a CSV of effective prices for manual SAP entry. Administrators manage accounts and refresh the legacy snapshot.
+- Shows the prior-year BOM, current SAP BOM, and approved-price projection together. The displayed reasons trace to a dated submission or historical workbook row.
+- Keeps accounts, sessions, workflow and audit records in SQLite. The production configuration and Windows launcher use the same Nuxt server routes. The AI explanation is optional and has a source-based fallback.
 
-1. Download `PriceChangeExplainerExtended-Setup-<version>.exe` from the [latest GitHub release](https://github.com/awathif/price-change-explainer-extended/releases/latest).
-2. Run the installer. If Windows SmartScreen appears, choose **More info**, then **Run anyway**. No administrator permission is needed.
-3. Open **Price Change Explainer Extended** from the Start menu or desktop.
-4. On first start, enter your own OpenAI API key, choose the SAP export and company workbook folders, and create the first administrator account. Use **Use sample data** to try the included fictional example instead. **Test key** checks the key and selected data before **Save and start** is enabled. The model is under **Advanced**.
-5. Sign in as administrator and create supplier, item manager, and procurement accounts. Suppliers submit prices; the item manager reviews them; procurement compares costs and can request an AI-classified summary.
+## Install and use on Windows
 
-The AI key belongs to you; OpenAI bills API usage to the account that owns that key. Do not share it. The app saves settings and its SQLite database under `%APPDATA%\Price Change Explainer Extended\`; AI call metadata is saved there too, without the key or personal details. Selected legacy folders are read-only inputs and are not changed by the app. The app reads exported files only; it does not connect to the legacy database.
+1. Download the Windows setup executable from [Releases](https://github.com/awathif/price-change-explainer-extended/releases). Run it and follow the wizard. For your own verified unsigned build, Windows SmartScreen may require **More info → Run anyway**.
+2. Open the new shortcut. In **First-run setup**, enter your own OpenAI API key. Browse to the SAP exports and company workbook folders, or click **Use sample data**.
+3. Click **Test key**. After verification, click **Save and start**. On the first launch, also choose the administrator name, email and password. Keep the launcher open while using the browser.
 
-To uninstall, use **Settings → Apps → Installed apps** (or **Apps & features**) and uninstall **Price Change Explainer Extended**. The uninstaller asks whether to also remove your data; the default is to keep it. To remove the data later, delete `%APPDATA%\Price Change Explainer Extended\` yourself.
+    ![First run popup](docs/popup.png)
 
-### Troubleshooting
+Your settings live in `%APPDATA%\Price Change Explainer Extended\settings.json`. The local SQLite database is stored in the same folder. Use Windows **Installed apps** to uninstall. The uninstaller asks whether to remove your data.
 
-- **The page does not open:** leave the launcher window open, wait briefly, and use **Settings** to check the selected folders. Restart from the Start menu if needed.
-- **The key is rejected:** confirm that it is an API key with access to the selected model and that its account has API billing enabled. Open **Settings**, test the key again, and save.
-- **Folder not accepted:** choose the SAP export folder containing the required export files and a company folder containing 1–400 `.xlsx` workbooks. The setup check reports how many products, suppliers, and workbooks it found.
-- **Port is in use:** the launcher automatically chooses another available loopback port and opens that address in your browser.
+| If this happens | Try this |
+| --- | --- |
+| The page does not open | Keep the launcher open. Open the address it displays. |
+| The key is rejected | Check the key, model, network and provider account billing in **Settings**. |
+| The usual port is busy | Use the alternate loopback address shown by the launcher. |
+| A folder is rejected | Select the directory with the SAP reports and the company directory containing the workbook subfolders, or try the sample. |
 
 ## Demo video
-<paste the video link here, on its own line (see step 6)>
+
+<>
 
 ## Architecture
-Diagram of the data flow: what comes from the legacy system and what is new.
-![Architecture](docs/architecture.png)
 
-## Run from source (developers)
-Full steps are in [DEVELOPING.md](DEVELOPING.md). In short:
+![Scenario 2 data flow from SAP and supplier quotes through approval to costing and manual SAP handoff](docs/architecture.png)
 
-1. Install Node.js 24.15 or later in the 24.x line and Docker Desktop.
-2. Copy `.env.example` to `.env`; add your own API key and local settings.
-3. Run `npm ci` and `npm run start` from `src`.
-4. For the production Docker deployment and sample logins, follow `DEVELOPING.md`.
+[Architecture, data flow and route permissions](ARCHITECTURE.md)
+
+## Run from source and operate
+
+Use Node.js 24.15+ on the Node 24 release line and Python 3.12 on Windows for native development. Follow [DEVELOPING.md](DEVELOPING.md) for native startup and tests and the [operator runbook](docs/runbook.md) for Docker, health checks, backup, restore and troubleshooting.
+
+The earlier local run passed the Nuxt production build, type check, browser sign-in and role workflow with a mock provider. The backup test recovered the approved submission. One local sample run measured **178 ms p95 for 20 concurrent authenticated comparison requests**. Reproduce the measurements on the target PC and record its configuration. Live Docker with SAP inputs, clean Windows installation and release CI require separate verification.
 
 ## Example
-One real question, the answer shown, and where each reason came from (a screenshot is fine). Scenario 2: also one submission and the answer it produced.
 
-## Production readiness (Scenario 2)
+The fictional sample includes **Rice Cooker 1.8L (200001)**. As administrator, create a supplier account linked to **Anggun Packaging SDN BHD**, an item manager, and a procurement account. Use invented account details and distinct passwords. Select **Silicone Seal Ring (100005)** for the quote. Enter **MYR 1.50 per 1 unit** with an effective date on or after the displayed SAP costing date and a reason such as **Plastic resin costs increased**. Approve the submission and compare the rice cooker on its effective date. Before a submission takes effect, sample approved pricing equals SAP’s **MYR 61.6005**.
 
-The developer production deployment, health check, tests, CI, backup and restore steps are in [docs/runbook.md](docs/runbook.md). Email notifications are not configured; account and quote workflow is handled in the portal.
+## Production readiness
+
+How to run the production build, the health check, how to run the tests and the CI status, backup and
+restore, a link to `docs/runbook.md`, and what is simulated (for example email).
 
 ## Time saved
-| Step | Before (minutes) | After (minutes) |
-| --- | --- | --- |
-| ... | ... | ... |
-| **Total** | ... | ... |
 
-Time saved: ... minutes (... %). Assumptions: ...
+The manual column assumes an 18-component BOM, eight items to investigate and three quote submissions associated with the example. Review time varies with the number of quotes and the evidence supplied.
+
+| Step | Manual estimate | Measured with application |
+| --- | ---: | --- |
+| Receive, identify and register quotes | 4 min per submission | Time for supplier entry and submission |
+| Check the reason and approve a quote | 3 min per submission | Time the item manager spends on each review |
+| Retrieve and compare BOMs | 10 min | Time to select and re-cost the product |
+| Find reasons and prepare the explanation | 10 min | Time to open evidence and review the summary |
+
+Multiply the per-submission figures by the number of submissions, then add the query steps. State the measured total, savings in minutes, and percentage saved using the manual total as the denominator.
 
 ## Cost estimate
 Model, tokens per question, price with source and date, cost per question and per month.
 
+[Cost evidence and script](submission/cost_estimate.md)
+
 ## Evaluation
 Test questions, reasons found, reasons made up, models compared, errors explained.
 
+[Two-model evaluation instructions](submission/evaluation.md)
+
 ## Security
-How keys, supplier access or file handling, and prompt injection are handled.
+Passwords are hashed, sessions use HTTP-only cookies, and routes enforce server-side roles. Enable secure cookies behind HTTPS. The project uses in-app statuses, a local Docker deployment and a CSV handoff. Account provisioning uses the portal. Cloud hosting, email delivery and direct SAP updates are outside the demonstrated workflow.
 
 ## Assumptions, risks and limits
-Include when the answer should not be trusted.
+
+SAP is read through exported files. The app uses the imported costing date’s exchange rates for projections and gates projections on baseline reconciliation. A supplier’s prior quote may be available only to the price report’s displayed precision, so a replacement impact can be an estimate. Dates take effect on the calendar day in Kuala Lumpur. Pending and rejected quotes have no costing effect. The answer should not be trusted for the hardcase like no reason or blank row as there is not enough information.
 
 ## Improvement plan
-Your own discussion: weaknesses of your prototype, changes to the company's way of working, what
-comes first, effort and cost, who has to change, and risks.
 
-## AI assistance
-Which AI coding assistants you used and for what.
+First, I would pilot the workflow with one product family and two willing suppliers. One item manager would own approval and track the CSV handoff, and a named SAP operator would confirm that each entered price appeared in the next export. Suppliers that still email would use the existing process during the pilot. I would record mismatches and turnaround time before expanding the rollout, then agree on a supplier onboarding plan and an operational retention policy.
+
+## AI assistance and licence
+
+Codex and Copilot assisted with implementation, tests and documentation.
 
 ## License
-MIT (or Apache 2.0). See [LICENSE](LICENSE).
+MIT License. See [LICENSE](LICENSE).

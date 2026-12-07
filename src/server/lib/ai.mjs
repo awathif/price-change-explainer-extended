@@ -144,7 +144,7 @@ export async function explain(db, report, actor) {
       try {
         await mkdir(dirname(logPath), { recursive: true, mode: 0o700 })
         await appendFile(logPath, JSON.stringify({
-          time: new Date().toISOString(), event: 'ai_call', prompt: version, attempt, status,
+          time: new Date().toISOString(), event: 'ai_call', model, prompt: version, attempt, status,
           inputTokens, outputTokens, inputRows: input.length, inputCharacters: json.length, validatedThemes,
           elapsedMs: Date.now() - started, reservedMicroUsd: cost,
         }) + '\n', { encoding: 'utf8', mode: 0o600 })
