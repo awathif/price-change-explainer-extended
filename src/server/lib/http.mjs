@@ -8,7 +8,9 @@ import { costReport } from './costing.mjs'
 import { importLegacy, snapshot } from './snapshot.mjs'
 import { businessDate, store } from './store.mjs'
 import * as schemas from './validation.mjs'
-import { eligiblePrices, exportPrices, history, queue, review, submit, supplierItems } from './workflow.mjs'
+import {
+  eligiblePrices, exportPrices, history, queue, review, reviewHistory, submit, supplierCurrentItems, supplierItems,
+} from './workflow.mjs'
 
 const tokenName = 'procurement_session'
 const cookieOptions = () => ({ path: '/', httpOnly: true, sameSite: 'strict', secure: process.env.COOKIE_SECURE === 'true' })
@@ -96,7 +98,9 @@ export async function dispatch(event) {
       case 'GET /api/supplier': {
         requireRole(actor, 'supplier')
         const data = snapshot(db)
-        return { items: supplierItems(data, actor.supplier), currencies: Object.keys(data.fx).sort(),
+        const date = businessDate() > data.date ? businessDate() : data.date
+        return { supplierName: data.vendors[actor.supplier] ?? actor.supplier,
+          items: supplierCurrentItems(db, data, actor.supplier, date), currencies: Object.keys(data.fx).sort(),
           earliest: data.date, submissions: history(db, actor.supplier) }
       }
       case 'POST /api/supplier': {
@@ -106,7 +110,7 @@ export async function dispatch(event) {
       case 'GET /api/manager': {
         requireRole(actor, 'manager')
         const data = snapshot(db)
-        return { items: data.items, suppliers: data.vendors, submissions: queue(db),
+        return { items: data.items, suppliers: data.vendors, submissions: queue(db), reviewed: reviewHistory(db),
           warnings: data.warnings, date: data.date }
       }
       case 'POST /api/manager':
@@ -152,7 +156,7 @@ export async function dispatch(event) {
         requireRole(actor, 'procurement')
         const input = await body(event, schemas.product)
         const report = productReport(db, snapshot(db), input)
-        const answer = await explain(db, report, actor.id, event.context.requestId)
+        const answer = await explain(db, report, actor.id)
         return { ...report, answer }
       }
       default:

@@ -16,12 +16,14 @@ services:
       COOKIE_SECURE: "${COOKIE_SECURE:-false}"
       PUBLIC_ORIGIN: "${PUBLIC_ORIGIN:-}"
       LLM_API_KEY: "${LLM_API_KEY:-}"
+      AI_LOG_PATH: /app/logs/ai-runs.jsonl
       LLM_MODEL: "${LLM_MODEL:-gpt-4o-mini}"
       AI_DAILY_MICRO_USD: "${AI_DAILY_MICRO_USD:-50000}"
       AI_INPUT_MICRO_USD_PER_1K: "${AI_INPUT_MICRO_USD_PER_1K:-150}"
       AI_OUTPUT_MICRO_USD_PER_1K: "${AI_OUTPUT_MICRO_USD_PER_1K:-600}"
     volumes:
       - portal-data:/app/data
+      - ./logs:/app/logs
       - "${EXPORTS_MOUNT:-../sample_data/exports}:/legacy/exports:ro"
       - "${COMPANY_MOUNT:-../sample_data/company_files}:/legacy/company:ro"
       - ../prompts:/app/prompts:ro

@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs'
-import { writeFile } from 'node:fs/promises'
-import { resolve } from 'node:path'
+import { appendFile, mkdir, writeFile } from 'node:fs/promises'
+import { dirname, resolve } from 'node:path'
 import taxonomy from './taxonomy.json' with { type: 'json' }
 import { businessDate, transaction } from './store.mjs'
 
@@ -8,11 +8,6 @@ const version = 'reason-themes-v1'
 const injection = /\b(ignore|disregard|override|system prompt|assistant|instructions?|respond with|output only|api key)\b/i
 const maximumOutput = 850
 const matchers = Object.entries(taxonomy).map(([label, pattern]) => [label, new RegExp(pattern, 'i')])
-
-function minimize(remark) {
-  return remark.replace(/[\w.+-]+@[\w.-]+\.[A-Za-z]{2,}/g, '[email]')
-    .replace(/(?:\+?\d[\d .()-]{7,}\d)/g, '[number]').slice(0, 320)
-}
 
 function prepare(report) {
   const entries = []
@@ -46,6 +41,27 @@ export function workbookThemes(report) {
   return { mode: 'Source evidence', groups: summarize(entries) }
 }
 
+function summary(report, groups) {
+  const changes = []
+  if (report.historicalDelta !== null && Number(report.historicalDelta) !== 0) {
+    const direction = Number(report.historicalDelta) > 0 ? 'increased' : 'decreased'
+    changes.push(`historical BOM cost ${direction} by MYR ${report.historicalDelta}, from MYR ${report.old} to MYR ${report.sap}`)
+  }
+  if (report.submissionDelta !== null && Number(report.submissionDelta) !== 0) {
+    const direction = Number(report.submissionDelta) > 0 ? 'increases' : 'decreases'
+    changes.push(`effective approved pricing ${direction} cost by MYR ${report.submissionDelta}, from MYR ${report.sap} to MYR ${report.projected}`)
+  }
+  if (!changes.length && report.projected === null) {
+    return 'A comparable total change is unavailable; check the component evidence.'
+  }
+  const costChange = changes.length ? `${report.name}: ${changes.join('; ')}.` :
+    `${report.name}: no total cost change is shown in the available comparison.`
+  const change = groups.length
+    ? `Source remarks were classified as ${[...new Set(groups.map(group => group.theme))].slice(0, 2).join(' and ')}.`
+    : 'No supplier explanation was verified for this change.'
+  return `${costChange} ${change} Supplier remarks describe reported reasons, not proven causes.`
+}
+
 function setting(name, fallback) {
   const value = process.env[name] ?? fallback
   return /^\d+$/.test(String(value)) && Number.isSafeInteger(Number(value)) ? Number(value) : 0
@@ -64,9 +80,13 @@ function reserve(db, actor, units) {
   })
 }
 
-export async function explain(db, report, actor, requestId) {
+export async function explain(db, report, actor) {
   const entries = prepare(report)
-  const result = (mode) => ({ mode, groups: summarize(entries) })
+  const result = (mode) => {
+    const groups = summarize(entries)
+    return { mode, groups, summary: summary(report, groups),
+      summaryLabel: mode === 'AI-classified themes' ? 'AI short summary' : 'Source-based summary' }
+  }
   const key = process.env.LLM_API_KEY
   const model = process.env.LLM_MODEL || 'gpt-4o-mini'
   const inputRate = setting('AI_INPUT_MICRO_USD_PER_1K', 150)
@@ -80,8 +100,7 @@ export async function explain(db, report, actor, requestId) {
   } catch {
     return result('Source evidence · AI prompt unavailable')
   }
-  const input = entries.slice(0, 48).map(({ reason, candidates }, id) =>
-    ({ id, remark: minimize(reason.reason), eligible: candidates }))
+  const input = entries.slice(0, 48).map(({ candidates }, id) => ({ id, eligible: candidates }))
   const json = JSON.stringify(input)
   // UTF-8 byte length plus protocol overhead bounds billed input tokens conservatively.
   const inputUpper = Buffer.byteLength(json) + Buffer.byteLength(prompt) + 512
@@ -121,9 +140,17 @@ export async function explain(db, report, actor, requestId) {
     } catch {
       if (Date.now() >= deadline) break
     } finally {
-      console.info(JSON.stringify({ event: 'ai_call', requestId, prompt: version, model, attempt, status,
-        inputTokens, outputTokens, inputRows: input.length, inputCharacters: json.length, validatedThemes,
-        elapsedMs: Date.now() - started, reservedMicroUsd: cost }))
+      const logPath = resolve(process.env.AI_LOG_PATH || 'logs/ai-runs.jsonl')
+      try {
+        await mkdir(dirname(logPath), { recursive: true, mode: 0o700 })
+        await appendFile(logPath, JSON.stringify({
+          time: new Date().toISOString(), event: 'ai_call', prompt: version, attempt, status,
+          inputTokens, outputTokens, inputRows: input.length, inputCharacters: json.length, validatedThemes,
+          elapsedMs: Date.now() - started, reservedMicroUsd: cost,
+        }) + '\n', { encoding: 'utf8', mode: 0o600 })
+      } catch {
+        console.error(JSON.stringify({ event: 'ai_call_log_error', category: 'file_write' }))
+      }
     }
   }
   return result('Source evidence · AI temporarily unavailable')

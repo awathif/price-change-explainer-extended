@@ -25,6 +25,7 @@ STATE = Path(os.environ.get("APPDATA", str(Path.home()))) / TITLE
 SETTINGS = STATE / "settings.json"
 AI_SIGNAL = STATE / "verify-ai-key"
 SAMPLE = (PROGRAM / "sample_data").resolve()
+SETTING_NAMES = {"LLM_API_KEY", "LLM_MODEL", "LEGACY_EXPORTS", "LEGACY_COMPANY"}
 if not PACKAGED:
     sys.path.insert(0, str(SOURCE_ROOT / "src" / ("importer" if EXTENDED else "")))
 
@@ -32,16 +33,27 @@ from legacy import import_snapshot
 
 
 def load_settings():
-    try:
-        return json.loads(SETTINGS.read_text(encoding="utf8"))
-    except (ValueError, OSError):
+    if not SETTINGS.exists():
         return {}
+    try:
+        settings = json.loads(SETTINGS.read_text(encoding="utf8"))
+    except (ValueError, OSError) as error:
+        raise ValueError("Saved settings could not be read.") from error
+    if not isinstance(settings, dict) or any(
+        name not in SETTING_NAMES or not isinstance(value, str) for name, value in settings.items()
+    ):
+        raise ValueError("Saved settings have an unsupported format.")
+    return settings
 
 
 def save_settings(settings):
     STATE.mkdir(parents=True, exist_ok=True)
     temporary = SETTINGS.with_suffix(".tmp")
-    temporary.write_text(json.dumps(settings), encoding="utf8")
+    descriptor = os.open(temporary, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    with os.fdopen(descriptor, "w", encoding="utf8") as stream:
+        json.dump(settings, stream)
+        stream.flush()
+        os.fsync(stream.fileno())
     os.replace(temporary, SETTINGS)
 
 
@@ -75,7 +87,12 @@ class Launcher:
         self.window.title(TITLE)
         self.window.minsize(520, 200)
         self.window.protocol("WM_DELETE_WINDOW", self.close)
-        self.saved = load_settings()
+        settings_error = False
+        try:
+            self.saved = load_settings()
+        except ValueError:
+            self.saved = {}
+            settings_error = True
         self.service = None
         self.process = None
         self.generation = 0
@@ -88,6 +105,8 @@ class Launcher:
             self.start()
         else:
             self.settings()
+        if settings_error:
+            self.status.set("Saved settings could not be read. Complete setup to replace them; existing portal data is kept.")
         self.window.after(1000, self.check_ai_status)
 
     def check_ai_status(self):
@@ -122,13 +141,13 @@ class Launcher:
         values = {}
         tested = [None]
 
-        def field(label, name, row, value="", secret=False, folder=False):
+        def field(label, name, row, value="", secret=False, folder=False, parent=content):
             variable = tk.StringVar(value=value)
             values[name] = variable
-            ttk.Label(content, text=label).grid(row=row, column=0, sticky="w", padx=(0, 8), pady=4)
-            ttk.Entry(content, textvariable=variable, show="•" if secret else "", width=36).grid(row=row, column=1, sticky="ew", pady=4)
+            ttk.Label(parent, text=label).grid(row=row, column=0, sticky="w", padx=(0, 8), pady=4)
+            ttk.Entry(parent, textvariable=variable, show="•" if secret else "", width=36).grid(row=row, column=1, sticky="ew", pady=4)
             if folder:
-                ttk.Button(content, text="Browse…", command=lambda: pick(variable)).grid(row=row, column=2, padx=(8, 0))
+                ttk.Button(parent, text="Browse…", command=lambda: pick(variable)).grid(row=row, column=2, padx=(8, 0))
             variable.trace_add("write", changed)
 
         def pick(variable):
@@ -172,7 +191,12 @@ class Launcher:
                     self.window.after(0, completed, None, "The provider could not verify this key. Check your key, model and connection.")
                     return
                 count = len(snapshot["products"])
-                self.window.after(0, completed, config, f"Key verified. Found {count} product BOMs and {len(snapshot['old'])} prior-year BOMs.")
+                workbooks = sum(1 for path in Path(config["LEGACY_COMPANY"]).rglob("*.xlsx")
+                                if not path.name.startswith("~$"))
+                suppliers = len(snapshot["vendors"])
+                self.window.after(0, completed, config,
+                                  f"Key verified. Found {count} products, {suppliers} suppliers and "
+                                  f"{workbooks} company workbooks, including {len(snapshot['old'])} prior-year BOMs.")
 
             threading.Thread(target=run_checks, daemon=True).start()
 
@@ -205,24 +229,44 @@ class Launcher:
         controls = {}
         field("AI service key", "LLM_API_KEY", 0, self.saved.get("LLM_API_KEY", ""), secret=True)
         ttk.Button(content, text="Get an API key", command=lambda: webbrowser.open("https://platform.openai.com/api-keys")).grid(row=0, column=2, padx=8)
-        field("Model (advanced)", "LLM_MODEL", 1, self.saved.get("LLM_MODEL", "gpt-4o-mini"))
-        field("SAP export folder", "LEGACY_EXPORTS", 2, self.saved.get("LEGACY_EXPORTS", ""), folder=True)
-        field("Company workbook folder", "LEGACY_COMPANY", 3, self.saved.get("LEGACY_COMPANY", ""), folder=True)
+        advanced = ttk.LabelFrame(content, text="Advanced")
+        advanced.grid(row=1, column=0, columnspan=3, sticky="ew", pady=4)
+        advanced.columnconfigure(1, weight=1)
+        advanced_open = tk.BooleanVar(value=False)
+        advanced_button = ttk.Button(content, text="Show advanced settings",
+                                     command=lambda: toggle_advanced())
+        advanced_button.grid(row=2, column=0, columnspan=3, sticky="w")
+        field("Model", "LLM_MODEL", 0, self.saved.get("LLM_MODEL", "gpt-4o-mini"), parent=advanced)
+        advanced.grid_remove()
+
+        def toggle_advanced():
+            if advanced_open.get():
+                advanced.grid_remove()
+                advanced_button.configure(text="Show advanced settings")
+                advanced_open.set(False)
+            else:
+                advanced.grid()
+                advanced_button.configure(text="Hide advanced settings")
+                advanced_open.set(True)
+
+        field("SAP export folder", "LEGACY_EXPORTS", 3, self.saved.get("LEGACY_EXPORTS", ""), folder=True)
+        field("Company workbook folder", "LEGACY_COMPANY", 4, self.saved.get("LEGACY_COMPANY", ""), folder=True)
         if EXTENDED and not self.saved:
-            field("Administrator name", "ADMIN_NAME", 4)
-            field("Administrator email", "ADMIN_EMAIL", 5)
-            field("Administrator password", "ADMIN_PASSWORD", 6, secret=True)
-        ttk.Button(content, text="Use sample data", command=sample).grid(row=7, column=0, sticky="w", pady=8)
+            field("Administrator name", "ADMIN_NAME", 5)
+            field("Administrator email", "ADMIN_EMAIL", 6)
+            field("Administrator password", "ADMIN_PASSWORD", 7, secret=True)
+        ttk.Button(content, text="Use sample data", command=sample).grid(row=8, column=0, sticky="w", pady=8)
         controls["test"] = ttk.Button(content, text="Test key", command=check)
-        controls["test"].grid(row=7, column=1, sticky="w")
+        controls["test"].grid(row=8, column=1, sticky="w")
         controls["save"] = ttk.Button(content, text="Save and start", command=save, state="disabled")
-        controls["save"].grid(row=7, column=2, padx=8)
-        ttk.Label(content, textvariable=notice, wraplength=450).grid(row=8, columnspan=3, sticky="w", pady=8)
+        controls["save"].grid(row=8, column=2, padx=8)
+        ttk.Label(content, textvariable=notice, wraplength=450).grid(row=9, columnspan=3, sticky="w", pady=8)
 
     def extended_env(self, config):
         root = PROGRAM if PACKAGED else SOURCE_ROOT / "src"
         return root, {**os.environ, **config, "DB_PATH": str(STATE / "procurement.sqlite"),
                       "AI_PROMPT_PATH": str(PROGRAM / "prompts" / "reason-themes-v1.txt"),
+                      "AI_LOG_PATH": str(STATE / "ai-runs.jsonl"),
                       "AI_SETTINGS_SIGNAL": str(AI_SIGNAL),
                       **({"PYTHON_BIN": sys.executable, "IMPORT_PACKAGED": "true"} if PACKAGED else {})}
 

@@ -62,6 +62,7 @@ async function compare(ai = false) {
         <div><h2>Why it changed</h2><p>{{ report.answer.mode }}. Supplier quotes and quantity changes are listed in the component evidence.</p></div>
         <button class="secondary" :disabled="busy" @click="compare(true)">Classify with AI</button>
       </div>
+      <p class="notice" role="status"><strong>{{ report.answer.summaryLabel }}:</strong> {{ report.answer.summary }}</p>
       <ul v-if="report.answer.groups.length">
         <li v-for="group in report.answer.groups" :key="group.kind + group.theme">
           <strong>{{ group.theme }}</strong> · {{ group.items.join(', ') }} <small>{{ group.kind }}</small>

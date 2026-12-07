@@ -19,7 +19,7 @@ COPY --from=build /app/node_modules/zod ./node_modules/zod
 COPY server/lib ./server/lib
 COPY scripts ./scripts
 COPY importer ./importer
-RUN mkdir -p /app/data && chown node:node /app/data
+RUN mkdir -p /app/data /app/logs && chown node:node /app/data /app/logs
 USER node
 EXPOSE 3000
 CMD ["sh", "-c", "node scripts/operate.mjs init && unset ADMIN_NAME ADMIN_EMAIL ADMIN_PASSWORD && exec node .output/server/index.mjs"]

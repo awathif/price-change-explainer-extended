@@ -1,6 +1,11 @@
 param([string]$Version = "0.1.0")
 $ErrorActionPreference = "Stop"
 Set-Location (Split-Path $PSScriptRoot -Parent)
+$sampleChanges = git status --porcelain -- sample_data
+if ($LASTEXITCODE -ne 0) { throw "Could not verify the sample-data fixture." }
+if ($sampleChanges) {
+  throw "The checked-in sample-data fixture has local changes. Refusing to package unreviewed or company data."
+}
 New-Item -ItemType Directory -Force build,dist | Out-Null
 Push-Location src
 try {

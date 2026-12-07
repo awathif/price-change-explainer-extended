@@ -36,6 +36,21 @@ async function decide(id) {
         <div class="wide"><button :disabled="busy">Save decision</button></div>
       </form>
     </article>
+    <section class="panel">
+      <h2>Review history</h2>
+      <p v-if="!data.reviewed.length">No submissions have been approved or rejected yet.</p>
+      <div v-else class="overflow" tabindex="0" role="region" aria-label="Latest 200 reviewed submissions">
+        <table>
+          <thead><tr><th scope="col">Item and supplier</th><th scope="col">Quote</th><th scope="col">Decision</th><th scope="col">Review details</th></tr></thead>
+          <tbody><tr v-for="row in data.reviewed" :key="row.id">
+            <th scope="row">{{ data.items[row.item] || row.item }} · {{ data.suppliers[row.supplier] || row.supplier }}<small>Submission #{{ row.id }}</small></th>
+            <td>{{ row.currency }} {{ row.price }} per {{ row.per }}<small>Effective {{ row.effective }}</small></td>
+            <td><span class="status">{{ row.status }}</span><small>{{ row.reviewed_at?.slice(0, 10) }}</small></td>
+            <td>{{ row.review_reason }}</td>
+          </tr></tbody>
+        </table>
+      </div>
+    </section>
     <section v-if="data.warnings.length" class="panel"><ImportIssues :issues="data.warnings" /></section>
   </template>
 </template>

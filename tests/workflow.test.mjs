@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { execFileSync, spawn } from 'node:child_process'
 import { randomBytes } from 'node:crypto'
-import { mkdtempSync, rmSync } from 'node:fs'
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import net from 'node:net'
 import os from 'node:os'
 import path from 'node:path'
@@ -73,6 +73,7 @@ test('production journey: import, role isolation, quote, approval, AI, and backu
   const env = { ...process.env, NODE_ENV: 'production', HOST: '127.0.0.1', NITRO_HOST: '127.0.0.1',
     PORT: String(port), NITRO_PORT: String(port), PUBLIC_ORIGIN: base, COOKIE_SECURE: 'false',
     DB_PATH: dbPath, AI_PROMPT_PATH: '../prompts/reason-themes-v1.txt', LLM_API_KEY: 'test-provider-standin',
+    AI_LOG_PATH: path.join(directory, 'logs', 'ai-runs.jsonl'),
     AI_DAILY_MICRO_USD: '50000', AI_INPUT_MICRO_USD_PER_1K: '150', AI_OUTPUT_MICRO_USD_PER_1K: '600',
     LEGACY_EXPORTS: dirs[0], LEGACY_COMPANY: dirs[1], ADMIN_EMAIL: 'admin@example.test', ADMIN_NAME: 'Demo Admin',
     ADMIN_PASSWORD: password }
@@ -134,6 +135,9 @@ test('production journey: import, role isolation, quote, approval, AI, and backu
   await request('/api/supplier', { token: second, input: candidate, status: 403 })
   await request('/api/admin', { token: first, status: 403 })
   await request('/api/manager', { token: first, status: 403 })
+  const supplierWorkspace = await (await request('/api/supplier', { token: first })).json()
+  assert.equal(supplierWorkspace.supplierName, data.vendors[suppliers[0]])
+  assert(supplierWorkspace.items.some(item => item.item === candidate.item && item.current?.price))
   const submitted = await (await request('/api/supplier', { token: first, input: candidate })).json()
   assert.match(submitted.flag, /30%/)
   await request('/api/supplier', { token: first, input: { ...candidate, price: '1.50' }, status: 409 })
@@ -141,8 +145,12 @@ test('production journey: import, role isolation, quote, approval, AI, and backu
   const comparisonPath = '/api/comparison?product=200001&asOf=2026-12-01'
   const pending = await (await request(comparisonPath, { token: procurement })).json()
   assert.equal(pending.submissionDelta, '0.0000')
-  assert((await (await request('/api/manager', { token: manager })).json()).submissions.some(row => row.id === submitted.id))
+  const pendingManager = await (await request('/api/manager', { token: manager })).json()
+  assert(pendingManager.submissions.some(row => row.id === submitted.id))
+  assert.equal(pendingManager.reviewed.length, 0)
   await request('/api/manager', { token: manager, input: { id: submitted.id, status: 'approved', reason: 'Supplier provided a material breakdown.' } })
+  const approvedManager = await (await request('/api/manager', { token: manager })).json()
+  assert(approvedManager.reviewed.some(row => row.id === submitted.id && row.status === 'approved'))
   await request('/api/manager', { token: manager, input: { id: submitted.id, status: 'rejected', reason: 'Already reviewed.' }, status: 409 })
   const approved = await (await request(comparisonPath, { token: procurement })).json()
   assert(Number(approved.submissionDelta) > 0)
@@ -150,8 +158,17 @@ test('production journey: import, role isolation, quote, approval, AI, and backu
   const explained = await (await request('/api/explain', { token: procurement, input: { product: '200001', asOf: candidate.effective } })).json()
   assert.equal(explained.answer.mode, 'AI-classified themes')
   assert(explained.answer.groups.some(group => group.theme === 'Materials and components' && group.kind === 'Approved submissions'))
+  assert.equal(explained.answer.summaryLabel, 'AI short summary')
+  assert.match(explained.answer.summary, /MYR/)
+  const aiLog = readFileSync(env.AI_LOG_PATH, 'utf8').trim().split('\n').map(line => JSON.parse(line))
+  assert(aiLog.length > 0)
+  assert(aiLog.every(row => row.event === 'ai_call' && !('actor' in row) && !('email' in row) &&
+    !('reason' in row) && !('model' in row)))
+  assert(!readFileSync(env.AI_LOG_PATH, 'utf8').includes(env.LLM_API_KEY))
   const alternate = await (await request('/api/supplier', { token: first, input: { ...candidate, effective: '2027-03-01' } })).json()
   await request('/api/manager', { token: manager, input: { id: alternate.id, status: 'rejected', reason: 'Existing quote remains effective.' } })
+  const reviewedManager = await (await request('/api/manager', { token: manager })).json()
+  assert(reviewedManager.reviewed.some(row => row.id === alternate.id && row.status === 'rejected'))
   assert((await (await request('/api/supplier', { token: first })).json()).submissions.some(row => row.status === 'rejected'))
   assert.match(await (await request('/api/export', { token: manager })).text(), /Supplier reason/)
   const now = performance.now()

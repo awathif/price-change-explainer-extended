@@ -17,6 +17,29 @@ export function queue(db) {
   return db.prepare('SELECT ' + columns + " FROM submissions WHERE status='pending' ORDER BY id LIMIT 200").all()
 }
 
+export function reviewHistory(db) {
+  return db.prepare('SELECT ' + columns + " FROM submissions WHERE status IN ('approved','rejected') " +
+    'ORDER BY reviewed_at DESC,id DESC LIMIT 200').all()
+}
+
+export function supplierCurrentItems(db, data, supplier, date) {
+  const approved = eligiblePrices(db, date).filter(row => row.supplier === supplier)
+  return supplierItems(data, supplier).map(item => {
+    const sap = activeOffers(data, item.item, date)
+      .filter(row => row.supplier === supplier)
+      .sort((left, right) => right.date.localeCompare(left.date))[0]
+    const quote = approved.find(row => row.item === item.item)
+    const current = quote && (!sap || quote.effective >= sap.date)
+      ? { price: quote.price, currency: quote.currency, per: quote.per, effective: quote.effective,
+          until: null, source: 'Approved portal price' }
+      : sap
+        ? { price: sap.price, currency: sap.currency, per: sap.per, effective: sap.date,
+            until: sap.until, source: 'Current SAP condition' }
+        : null
+    return { ...item, current }
+  })
+}
+
 export function eligiblePrices(db, date) {
   return db.prepare(
     "SELECT " + columns + " FROM submissions s WHERE s.status='approved' AND s.effective<=? AND s.id=(" +

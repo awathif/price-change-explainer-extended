@@ -16,11 +16,28 @@ async function submitQuote() {
 <template>
   <h1>Supplier prices</h1>
   <p class="lead">Submit a new quote for an item you supply and check its review status.</p>
+  <p v-if="data" class="notice">Supplier: <strong>{{ data.supplierName }}</strong></p>
   <p v-if="error" class="notice error" role="alert">{{ error }}</p>
   <p v-if="message" class="notice" role="status">{{ message }}</p>
   <p v-if="loading" role="status">Loading your assigned items and submission history…</p>
   <button v-else-if="!data" @click="refresh">Retry loading</button>
   <template v-if="data">
+    <section class="panel">
+      <h2>My items</h2>
+      <p v-if="!data.items.length">No items are assigned to your supplier in the latest export.</p>
+      <div v-else class="overflow" tabindex="0" role="region" aria-label="Your assigned items and current prices">
+        <table>
+          <thead><tr><th scope="col">Item</th><th scope="col">Current price</th><th scope="col">Price details</th></tr></thead>
+          <tbody><tr v-for="item in data.items" :key="item.item">
+            <th scope="row">{{ item.name }}<small>{{ item.item }}</small></th>
+            <td v-if="item.current">{{ item.current.currency }} {{ item.current.price }} per {{ item.current.per }}</td>
+            <td v-else>Unavailable</td>
+            <td v-if="item.current">{{ item.current.source }}<small>Effective {{ item.current.effective }}<template v-if="item.current.until"> · Until {{ item.current.until }}</template></small></td>
+            <td v-else>No current price is available.</td>
+          </tr></tbody>
+        </table>
+      </div>
+    </section>
     <section class="panel">
       <h2>New price submission</h2>
       <p v-if="!data.items.length">No items are assigned to your supplier in the latest export.</p>
