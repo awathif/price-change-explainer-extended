@@ -48,7 +48,7 @@ Your settings live in `%APPDATA%\Price Change Explainer Extended\settings.json`.
 
 ## Demo video
 
-<>
+https://github.com/user-attachments/assets/c3901256-0655-4457-af25-5a1f8f0fdd7c
 
 ## Architecture
 
