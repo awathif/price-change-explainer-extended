@@ -92,16 +92,16 @@ For Docker operations, backup, restore, and recovery instructions, see the opera
 
 ## Time saved
 
-The manual column assumes an 18-component BOM, eight items to investigate and three quote submissions associated with the example. Review time varies with the number of quotes and the evidence supplied.
+This illustrative estimate assumes an 18-component BOM, eight items to investigate and three quote submissions. Actual time varies with the number of quotes and the quality of supporting evidence. Application times below are estimates, not timed user-study results.
 
-| Step | Manual estimate | Measured with application |
+| Step | Manual estimate | Estimated with application |
 | --- | ---: | --- |
-| Receive, identify and register quotes | 4 min per submission | Time for supplier entry and submission |
-| Check the reason and approve a quote | 3 min per submission | Time the item manager spends on each review |
-| Retrieve and compare BOMs | 10 min | Time to select and re-cost the product |
-| Find reasons and prepare the explanation | 10 min | Time to open evidence and review the summary |
+| Receive, identify and register quotes (3 submissions) | 4 min each = 12 min | 2 min each = 6 min |
+| Check the reason and approve a quote (3 submissions) | 3 min each = 9 min | 2 min each = 6 min |
+| Retrieve and compare the 18-component BOM | 10 min | 3 min |
+| Find reasons across 8 items and prepare the explanation | 10 min | 5 min |
 
-Multiply the per-submission figures by the number of submissions, then add the query steps. State the measured total, savings in minutes, and percentage saved using the manual total as the denominator.
+**Estimated total:** 51 min manually versus 20 min with the application. **Estimated time saved: 31 min (about 61%)** per example workflow, calculated as `(51 - 20) / 51 × 100`. The application estimate assumes supplier self-entry, one manager review per quote and a single BOM comparison; validate it by timing a real workflow before using it as a measured result.
 
 ## Cost estimate
 The recorded gpt-6-luna run log contains 7 validated calls (2026-12-07 and 2026-12-08 UTC), averaging 415.14 input tokens and 214.14 output tokens per call. At the OpenAI pricing checked on 2026-12-08—$0.10 per million input tokens and $0.50 per million output tokens—the estimated cost is $0.0001486 per question. At 100 questions per month (about five per workday), that is approximately $0.0149/month. This is a token-based estimate, not a billing-dashboard reconciliation. See the cost estimate and evidence.
