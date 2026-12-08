@@ -140,7 +140,7 @@ export async function explain(db, report, actor) {
     } catch {
       if (Date.now() >= deadline) break
     } finally {
-      const logPath = resolve(process.env.AI_LOG_PATH || 'logs/ai-runs.jsonl')
+      const logPath = resolve(process.env.AI_LOG_PATH || '../logs/ai-runs.jsonl')
       try {
         await mkdir(dirname(logPath), { recursive: true, mode: 0o700 })
         await appendFile(logPath, JSON.stringify({

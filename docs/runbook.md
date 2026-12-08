@@ -71,7 +71,7 @@ For an actual recovery, stop the production portal, keep the old database and th
 | Situation | Operator action |
 | --- | --- |
 | Find a request | Read `docker compose --env-file ../.env logs portal`. Match the response’s `X-Request-ID` with the console record. Review status and latency. |
-| Find AI usage | Read `src/logs/ai-runs.jsonl` on the host. This bind mount maps to `/app/logs`. Check attempt, status, recorded tokens and elapsed time. If log writing fails, check the mount is writable by the service user and review console errors. |
+| Find AI usage | Read `logs/ai-runs.jsonl` in the Scenario 2 project root. Docker bind-mounts this folder to `/app/logs`. Check attempt, status, recorded tokens and elapsed time. If log writing fails, check the mount is writable by the service user and review console errors. |
 | AI unavailable or limit reached | The costing comparison and source-based summary remain available. Check provider access, model, pricing settings, rate/cost limits and logging before retrying. |
 | Rotate an AI key | Update the local `.env`, recreate the service and verify a test question. Revoke the old key in the provider console. Do not put either key into logs or screenshots. |
 | Database unhealthy | Check the data volume, free space, permissions and console events. Preserve the original files and restore a known-good backup into a new file. Validate the restored data before switching the service. |

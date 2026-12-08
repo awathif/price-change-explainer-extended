@@ -23,7 +23,7 @@ services:
       AI_OUTPUT_MICRO_USD_PER_1K: "${AI_OUTPUT_MICRO_USD_PER_1K:-600}"
     volumes:
       - portal-data:/app/data
-      - ./logs:/app/logs
+      - ../logs:/app/logs
       - "${EXPORTS_MOUNT:-../sample_data/exports}:/legacy/exports:ro"
       - "${COMPANY_MOUNT:-../sample_data/company_files}:/legacy/company:ro"
       - ../prompts:/app/prompts:ro

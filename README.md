@@ -68,8 +68,27 @@ The fictional sample includes **Rice Cooker 1.8L (200001)**. As administrator, c
 
 ## Production readiness
 
-How to run the production build, the health check, how to run the tests and the CI status, backup and
-restore, a link to `docs/runbook.md`, and what is simulated (for example email).
+Run the production build and automated tests from `src`:
+
+```powershell
+cd src
+npm.cmd run build
+npm.cmd run typecheck
+npm.cmd test
+```
+
+npm.cmd test also runs a production build before the test suite. To start the built server and check its health:
+
+```powershell
+npm.cmd start
+Invoke-RestMethod http://127.0.0.1:3000/api/health
+```
+
+The health response should report status: ok and database: ok. The automated workflow runs lint, type checking, tests, and a high-severity production dependency audit on pushes and pull requests. Check the GitHub Actions runs for the latest hosted CI result. Previous local validation passed lint, type checking, production build, and the workflow tests. Tests include a backup-and-restore journey.
+
+For Docker operations, backup, restore, and recovery instructions, see the operator runbook. Email delivery and direct SAP updates are not implemented: notifications stay in the portal, and approved prices are handed off through a CSV for an SAP operator to enter and verify. AI classification uses a live provider only when configured; automated tests use a provider stand-in.
+
+[Runbook](docs/runbook.md)
 
 ## Time saved
 
@@ -85,12 +104,12 @@ The manual column assumes an 18-component BOM, eight items to investigate and th
 Multiply the per-submission figures by the number of submissions, then add the query steps. State the measured total, savings in minutes, and percentage saved using the manual total as the denominator.
 
 ## Cost estimate
-Model, tokens per question, price with source and date, cost per question and per month.
+The recorded gpt-6-luna run log contains 7 validated calls (2026-12-07 and 2026-12-08 UTC), averaging 415.14 input tokens and 214.14 output tokens per call. At the OpenAI pricing checked on 2026-12-08—$0.10 per million input tokens and $0.50 per million output tokens—the estimated cost is $0.0001486 per question. At 100 questions per month (about five per workday), that is approximately $0.0149/month. This is a token-based estimate, not a billing-dashboard reconciliation. See the cost estimate and evidence.
 
-[Cost evidence and script](submission/cost_estimate.md)
+[Cost estimate](submission/cost_estimate.md)
 
 ## Evaluation
-Test questions, reasons found, reasons made up, models compared, errors explained.
+A live pilot compared gpt-5.6-luna and gpt-6-luna on the three built-in sample products, using the same prompt and costing date. Both models’ validated theme sets matched all 15 expected theme labels across those cases; no extra theme labels or fallbacks were recorded. 
 
 [Two-model evaluation instructions](submission/evaluation.md)
 

@@ -32,7 +32,7 @@ Open `http://127.0.0.1:3000`. Create the other role accounts in **Administration
 
 To switch to the course data, set `LEGACY_EXPORTS` and `LEGACY_COMPANY` to the actual folders in `.env`. Restart after changing configuration and use **Import configured folders**. The initial import runs on an empty database. The [runbook](docs/runbook.md) covers the equivalent Docker settings and lifecycle.
 
-For a live AI test, set `LLM_API_KEY`, `LLM_MODEL` and its two billing rates. The settings are read on the server. Restart and start a new comparison before clicking **Classify with AI**. Local AI metadata is written to `src/logs/ai-runs.jsonl` by default, and Docker uses the bind-mounted version of the same directory. Keep raw logs local.
+For a live AI test, set `LLM_API_KEY`, `LLM_MODEL` and its two billing rates. The settings are read on the server. Restart and start a new comparison before clicking **Classify with AI**. Native runs write AI metadata to the repository-root `logs/ai-runs.jsonl` by default. Docker bind-mounts that same root `logs/` directory to `/app/logs`. Keep raw logs local.
 
 ## Build the Windows installer
 
