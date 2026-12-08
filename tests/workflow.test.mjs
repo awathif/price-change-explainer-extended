@@ -163,7 +163,7 @@ test('production journey: import, role isolation, quote, approval, AI, and backu
   const aiLog = readFileSync(env.AI_LOG_PATH, 'utf8').trim().split('\n').map(line => JSON.parse(line))
   assert(aiLog.length > 0)
   assert(aiLog.every(row => row.event === 'ai_call' && !('actor' in row) && !('email' in row) &&
-    !('reason' in row) && !('model' in row)))
+    !('reason' in row) && row.model === (env.LLM_MODEL || 'gpt-4o-mini')))
   assert(!readFileSync(env.AI_LOG_PATH, 'utf8').includes(env.LLM_API_KEY))
   const alternate = await (await request('/api/supplier', { token: first, input: { ...candidate, effective: '2027-03-01' } })).json()
   await request('/api/manager', { token: manager, input: { id: alternate.id, status: 'rejected', reason: 'Existing quote remains effective.' } })
